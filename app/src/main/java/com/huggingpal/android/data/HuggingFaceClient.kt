@@ -43,6 +43,7 @@ enum class HubSort(val label: String, val apiSort: String?, val direction: Int) 
     RELEVANT("Most relevant", null, -1),
     MOST_DOWNLOADED("Most downloads", "downloads", -1),
     LEAST_DOWNLOADED("Least downloads", "downloads", 1),
+    MOST_LIKED("Most liked", "likes", -1),
     RECENTLY_UPDATED("Recently updated", "last_modified", -1),
     NEWEST("Newest", "created_at", -1),
     SMALLEST("Least storage", null, 1)
@@ -56,11 +57,11 @@ class HuggingFaceClient {
         .readTimeout(60, TimeUnit.SECONDS)
         .build()
 
-    suspend fun searchModels(query: String, sort: HubSort, token: String): List<HubModel> = withContext(Dispatchers.IO) {
+    suspend fun searchModels(query: String, sort: HubSort, token: String, limit: Int = 100): List<HubModel> = withContext(Dispatchers.IO) {
         // Fetch a manageable result page, then hydrate file metadata in parallel.
         // list_models exposes filenames but not reliable GGUF file sizes; model_info
         // with files_metadata=true supplies the actual per-file byte counts.
-        val params = mutableListOf("limit=30", "expand[]=createdAt", "expand[]=lastModified", "expand[]=downloads", "expand[]=gated", "expand[]=siblings")
+        val params = mutableListOf("limit=${limit.coerceIn(1, 500)}", "expand[]=createdAt", "expand[]=lastModified", "expand[]=downloads", "expand[]=gated", "expand[]=siblings")
         if (query.isNotBlank()) params += "search=${enc(query)}"
         if (sort.apiSort != null) {
             params += "sort=${enc(sort.apiSort)}"
