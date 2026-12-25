@@ -367,6 +367,7 @@ private fun ModelsPage(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
+    var metadataFilter by remember { mutableStateOf("") }
     var sort by remember { mutableStateOf(HubSort.RELEVANT) }
     var filterGguf by remember { mutableStateOf(true) }
     var publicOnly by remember { mutableStateOf(true) }
@@ -530,6 +531,13 @@ private fun ModelsPage(
         )
         Spacer(Modifier.height(12.dp))
         OutlinedTextField(query, { query = it }, modifier = Modifier.fillMaxWidth(), leadingIcon = { Icon(Icons.Default.Search, null) }, label = { Text("Search Hugging Face") }, singleLine = true)
+        OutlinedTextField(
+            metadataFilter, { metadataFilter = it },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Filter author, task, license, library or tag") },
+            supportingText = { Text("Stacks with the other filters; leave blank to show all metadata.") },
+            singleLine = true
+        )
         Row(verticalAlignment = Alignment.CenterVertically) {
             var expanded by remember { mutableStateOf(false) }
             Box {
@@ -649,7 +657,11 @@ private fun ModelsPage(
                     (!publicOnly || !model.isPrivate) &&
                     (!notGatedOnly || model.gated == "public") &&
                     (maxModelBytes == 0L || (model.estimatedGgufBytes > 0L && model.estimatedGgufBytes <= maxModelBytes)) &&
-                    model.downloads >= minDownloads
+                    model.downloads >= minDownloads &&
+                    (metadataFilter.isBlank() || listOf(
+                        model.author, model.pipelineTag, model.license, model.libraryName,
+                        model.tags.joinToString(" ")
+                    ).any { it.contains(metadataFilter.trim(), ignoreCase = true) })
                 }
                 if (visible.isEmpty() && !loading) item { Text("No results match all active filters. Try relaxing one or more filters.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 items(visible, key = { it.id }) { model ->
