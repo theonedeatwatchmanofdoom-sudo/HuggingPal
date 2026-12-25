@@ -25,14 +25,16 @@ class InternetTools {
         .followRedirects(false)
         .followSslRedirects(false)
         // Validate the actual addresses OkHttp will connect to, not just a prior DNS lookup.
-        .dns { hostname ->
-            val resolved = try { InetAddress.getAllByName(hostname).toList() }
-            catch (_: Exception) { throw UnknownHostException("The page host could not be resolved.") }
-            if (resolved.isEmpty() || resolved.any(::isNonPublicAddress)) {
-                throw UnknownHostException("The page host resolves to a private or reserved network address.")
+        .dns(object : okhttp3.Dns {
+            override fun lookup(hostname: String): List<InetAddress> {
+                val resolved = try { InetAddress.getAllByName(hostname).toList() }
+                catch (_: Exception) { throw UnknownHostException("The page host could not be resolved.") }
+                if (resolved.isEmpty() || resolved.any(::isNonPublicAddress)) {
+                    throw UnknownHostException("The page host resolves to a private or reserved network address.")
+                }
+                return resolved
             }
-            resolved
-        }
+        })
         .build()
 
     suspend fun fetchText(rawUrl: String): String = withContext(Dispatchers.IO) {
