@@ -52,7 +52,7 @@ class HuggingFaceClient {
         .build()
 
     suspend fun searchModels(query: String, sort: HubSort, token: String): List<HubModel> = withContext(Dispatchers.IO) {
-        val params = mutableListOf("limit=100", "blobs=true", "expand[]=createdAt", "expand[]=lastModified", "expand[]=downloads", "expand[]=gated", "expand[]=private", "expand[]=siblings", "expand[]=usedStorage")
+        val params = mutableListOf("limit=100", "expand[]=createdAt", "expand[]=lastModified", "expand[]=downloads", "expand[]=gated", "expand[]=private", "expand[]=siblings")
         if (query.isNotBlank()) params += "search=${enc(query)}"
         if (sort.apiSort != null) {
             params += "sort=${enc(sort.apiSort)}"
@@ -73,7 +73,7 @@ class HuggingFaceClient {
 
     suspend fun modelInfo(repoId: String, token: String): HubModel = withContext(Dispatchers.IO) {
         val safeRepo = repoId.split('/').joinToString("/") { Uri.encode(it) }
-        val obj = getObject("https://huggingface.co/api/models/$safeRepo?blobs=true", token)
+        val obj = getObject("https://huggingface.co/api/models/$safeRepo?files_metadata=true", token)
         parseModel(obj) ?: throw HubAccessException("Hugging Face did not return model metadata for $repoId.")
     }
 
@@ -120,8 +120,12 @@ class HuggingFaceClient {
         val request = Request.Builder().url(url).apply { if (token.isNotBlank()) header("Authorization", "Bearer $token") }.get().build()
         client.newCall(request).execute().use { response ->
             if (response.code == 401 || response.code == 403) throw HubAccessException("Hugging Face denied access. Check your token or request access to this gated model on Hugging Face.")
-            if (!response.isSuccessful) throw HubAccessException("Hugging Face search failed (${response.code}). Please retry.")
-            return JSONArray(response.body?.string().orEmpty())
+            val responseBody = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                val detail = runCatching { JSONObject(responseBody).optString("error") }.getOrNull().orEmpty().ifBlank { responseBody.take(240) }
+                throw HubAccessException("Hugging Face search failed (${response.code}): ${detail.ifBlank { "No details returned by the server." }}")
+            }
+            return JSONArray(responseBody)
         }
     }
 
@@ -129,8 +133,12 @@ class HuggingFaceClient {
         val request = Request.Builder().url(url).apply { if (token.isNotBlank()) header("Authorization", "Bearer $token") }.get().build()
         client.newCall(request).execute().use { response ->
             if (response.code == 401 || response.code == 403) throw HubAccessException("This model is private or gated. Sign in with an account that has access, then use a read-scoped token.")
-            if (!response.isSuccessful) throw HubAccessException("Could not read model details (${response.code}).")
-            return JSONObject(response.body?.string().orEmpty())
+            val responseBody = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                val detail = runCatching { JSONObject(responseBody).optString("error") }.getOrNull().orEmpty().ifBlank { responseBody.take(240) }
+                throw HubAccessException("Could not read model details (${response.code}): ${detail.ifBlank { "No details returned by the server." }}")
+            }
+            return JSONObject(responseBody)
         }
     }
 
