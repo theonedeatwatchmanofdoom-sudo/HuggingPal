@@ -52,7 +52,7 @@ class HuggingFaceClient {
         .build()
 
     suspend fun searchModels(query: String, sort: HubSort, token: String): List<HubModel> = withContext(Dispatchers.IO) {
-        val params = mutableListOf("limit=100", "expand[]=createdAt", "expand[]=lastModified", "expand[]=downloads", "expand[]=gated", "expand[]=private", "expand[]=siblings")
+        val params = mutableListOf("limit=100", "expand[]=createdAt", "expand[]=lastModified", "expand[]=downloads", "expand[]=gated", "expand[]=siblings")
         if (query.isNotBlank()) params += "search=${enc(query)}"
         if (sort.apiSort != null) {
             params += "sort=${enc(sort.apiSort)}"
