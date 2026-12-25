@@ -5,6 +5,11 @@ import android.content.Context
 import android.net.Uri
 import android.os.Environment
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -52,7 +57,10 @@ class HuggingFaceClient {
         .build()
 
     suspend fun searchModels(query: String, sort: HubSort, token: String): List<HubModel> = withContext(Dispatchers.IO) {
-        val params = mutableListOf("limit=100", "expand[]=createdAt", "expand[]=lastModified", "expand[]=downloads", "expand[]=gated", "expand[]=siblings")
+        // Fetch a manageable result page, then hydrate file metadata in parallel.
+        // list_models exposes filenames but not reliable GGUF file sizes; model_info
+        // with files_metadata=true supplies the actual per-file byte counts.
+        val params = mutableListOf("limit=30", "expand[]=createdAt", "expand[]=lastModified", "expand[]=downloads", "expand[]=gated", "expand[]=siblings")
         if (query.isNotBlank()) params += "search=${enc(query)}"
         if (sort.apiSort != null) {
             params += "sort=${enc(sort.apiSort)}"
@@ -64,10 +72,20 @@ class HuggingFaceClient {
             val obj = json.optJSONObject(i) ?: continue
             parseModel(obj)?.let(result::add)
         }
+        val semaphore = Semaphore(permits = 5)
+        val hydrated = coroutineScope {
+            result.map { summary ->
+                async {
+                    semaphore.withPermit {
+                        runCatching { modelInfo(summary.id, token) }.getOrDefault(summary)
+                    }
+                }
+            }.awaitAll()
+        }
         when (sort) {
-            HubSort.NEWEST -> result.sortedByDescending { it.createdAt ?: it.updatedAt }
-            HubSort.SMALLEST -> result.sortedBy { it.estimatedGgufBytes.takeIf { s -> s > 0 } ?: Long.MAX_VALUE }
-            else -> result
+            HubSort.NEWEST -> hydrated.sortedByDescending { it.createdAt ?: it.updatedAt }
+            HubSort.SMALLEST -> hydrated.sortedBy { it.estimatedGgufBytes.takeIf { s -> s > 0 } ?: Long.MAX_VALUE }
+            else -> hydrated
         }
     }
 
