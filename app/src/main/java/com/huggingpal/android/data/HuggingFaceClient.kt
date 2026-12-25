@@ -32,7 +32,11 @@ import java.util.concurrent.TimeUnit
     val gated: String,
     val usedStorageBytes: Long,
     val tags: List<String>,
-    val files: List<HubFile>
+    val files: List<HubFile>,
+    val author: String = "",
+    val pipelineTag: String = "",
+    val license: String = "",
+    val libraryName: String = ""
 ) {
     val ggufFiles: List<HubFile> get() = files.filter { it.isGguf }
     val exactGgufFileSizeAvailable: Boolean get() = ggufFiles.any { it.sizeBytes > 0L }
@@ -186,7 +190,11 @@ class HuggingFaceClient {
             gated = when (val g = obj.opt("gated")) { is Boolean -> if (g) "gated" else "public"; is String -> g; else -> "unknown" },
             usedStorageBytes = obj.optLong("usedStorage", 0L).coerceAtLeast(0L),
             tags = tags,
-            files = files
+            files = files,
+            author = obj.optString("author").ifBlank { id.substringBefore('/').takeIf { '/' in id }.orEmpty() },
+            pipelineTag = obj.optString("pipeline_tag"),
+            license = tags.firstOrNull { it.startsWith("license:") }?.removePrefix("license:").orEmpty(),
+            libraryName = obj.optString("library_name")
         )
     }
 
