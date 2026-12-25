@@ -52,6 +52,8 @@ private enum class Page(val title: String) {
     CHAT("Chat"), CHATS("Chats"), MODELS("Models"), PALS("My Pals"), DOWNLOADS("Downloads"), SETTINGS("Settings")
 }
 
+private data class QuickModelPreset(val repoId: String, val description: String)
+
 private data class StorageConfirmation(
     val model: HubModel,
     val files: List<HubFile>,
@@ -367,6 +369,14 @@ private fun ModelsPage(
     var query by remember { mutableStateOf("") }
     var sort by remember { mutableStateOf(HubSort.RELEVANT) }
     var filterGguf by remember { mutableStateOf(true) }
+    var publicOnly by remember { mutableStateOf(true) }
+    var notGatedOnly by remember { mutableStateOf(true) }
+    var maxModelBytes by remember { mutableStateOf(0L) }
+    var minDownloads by remember { mutableStateOf(0L) }
+    var resultLimit by remember { mutableStateOf(100) }
+    var quickModels by remember { mutableStateOf<List<HubModel>>(emptyList()) }
+    var maxSizeMenu by remember { mutableStateOf(false) }
+    var downloadsMenu by remember { mutableStateOf(false) }
     var results by remember { mutableStateOf<List<HubModel>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var searched by remember { mutableStateOf(false) }
@@ -377,6 +387,18 @@ private fun ModelsPage(
     var storageSnapshot by remember { mutableStateOf(StorageSnapshot(0L, 0L)) }
     var pendingStorage by remember { mutableStateOf(PendingDownloadSpace(0L, 0)) }
     var storageConfirmation by remember { mutableStateOf<StorageConfirmation?>(null) }
+
+    LaunchedEffect(Unit) {
+        val presets = listOf(
+            QuickModelPreset("gguf-org/gemma-3-1b-it-gguf", "Google Gemma 3 1B • around 700 MB for the smallest quantization"),
+            QuickModelPreset("gguf-org/gemma-3-270m-it-gguf", "Google Gemma 3 270M • very small starter model"),
+            QuickModelPreset("Qwen/Qwen2.5-0.5B-Instruct-GGUF", "Qwen 0.5B • compact instruction model"),
+            QuickModelPreset("tensorblock/SmolLM2-360M-Instruct-GGUF", "SmolLM2 360M • compact chat model")
+        )
+        quickModels = presets.mapNotNull { preset ->
+            runCatching { container.huggingFace.modelInfo(preset.repoId, container.secrets.get("hf_token").orEmpty()) }.getOrNull()
+        }
+    }
 
     LaunchedEffect(installed) {
         while (true) {
@@ -492,7 +514,7 @@ private fun ModelsPage(
                     DropdownMenuItem(text = { Text("Browse Hugging Face") }, leadingIcon = { Icon(Icons.Default.Search, null) }, onClick = {
                         addMenu = false; loading = true; searched = true; error = ""
                         scope.launch {
-                            try { results = container.huggingFace.searchModels(query, sort, container.secrets.get("hf_token").orEmpty()) }
+                            try { results = container.huggingFace.searchModels(query, sort, container.secrets.get("hf_token").orEmpty(), resultLimit) }
                             catch (e: Exception) { error = e.message ?: "Search failed." }
                             finally { loading = false }
                         }
@@ -512,10 +534,41 @@ private fun ModelsPage(
             var expanded by remember { mutableStateOf(false) }
             Box {
                 TextButton(onClick = { expanded = true }) { Text(sort.label + " ▾") }
-                DropdownMenu(expanded, { expanded = false }) { HubSort.entries.forEach { item -> DropdownMenuItem(text = { Text(item.label) }, onClick = { sort = item; expanded = false }) } }
+                DropdownMenu(expanded, { expanded = false }) {
+                    HubSort.entries.forEach { item ->
+                        DropdownMenuItem(text = { Text(item.label) }, onClick = { sort = item; expanded = false })
+                    }
+                }
             }
             Spacer(Modifier.weight(1f))
-            FilterChip(selected = filterGguf, onClick = { filterGguf = !filterGguf }, label = { Text("GGUF only") })
+            FilterChip(selected = filterGguf, onClick = { filterGguf = !filterGguf }, label = { Text("GGUF") })
+            FilterChip(selected = publicOnly, onClick = { publicOnly = !publicOnly }, label = { Text("Public") })
+            FilterChip(selected = notGatedOnly, onClick = { notGatedOnly = !notGatedOnly }, label = { Text("Not gated") })
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box {
+                TextButton(onClick = { maxSizeMenu = true }) {
+                    Text(if (maxModelBytes == 0L) "Any size ▾" else "Up to ${formatBytes(maxModelBytes)} ▾")
+                }
+                DropdownMenu(maxSizeMenu, { maxSizeMenu = false }) {
+                    listOf(0L, 512L * 1024 * 1024, 1024L * 1024 * 1024, 2L * 1024 * 1024 * 1024, 4L * 1024 * 1024 * 1024).forEach { bytes ->
+                        DropdownMenuItem(text = { Text(if (bytes == 0L) "Any model size" else "Up to ${formatBytes(bytes)}") }, onClick = { maxModelBytes = bytes; maxSizeMenu = false })
+                    }
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+            Box {
+                TextButton(onClick = { downloadsMenu = true }) {
+                    Text(if (minDownloads == 0L) "Any downloads ▾" else "${minDownloads}+ downloads ▾")
+                }
+                DropdownMenu(downloadsMenu, { downloadsMenu = false }) {
+                    listOf(0L, 100L, 1_000L, 10_000L, 100_000L, 1_000_000L).forEach { count ->
+                        DropdownMenuItem(text = { Text(if (count == 0L) "Any download count" else "${count}+ downloads") }, onClick = { minDownloads = count; downloadsMenu = false })
+                    }
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            Text("${resultLimit} results max", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Button(onClick = {
             loading = true; searched = true; error = ""
@@ -571,9 +624,34 @@ private fun ModelsPage(
                 }
             }
             if (searched) {
+                item {
+                    Text("Quick Test Models", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
+                    Text("Curated small GGUF models. File sizes are read from Hugging Face; choose a quantization before downloading.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (quickModels.isEmpty()) {
+                    item { Text("Loading quick-test catalogue…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                } else {
+                    items(quickModels, key = { "quick:" + it.id }) { quick ->
+                        Card(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(quick.id, fontWeight = FontWeight.SemiBold)
+                                    Text("${quick.ggufFiles.size} GGUF file(s) • smallest ${formatBytes(quick.estimatedGgufBytes)}", style = MaterialTheme.typography.bodySmall)
+                                }
+                                TextButton(onClick = { selected = quick; selectedFileNames = emptySet() }) { Text("Choose") }
+                            }
+                        }
+                    }
+                }
                 item { Text("Hugging Face results", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(vertical = 8.dp)) }
-                val visible = if (filterGguf) results.filter { it.ggufFiles.isNotEmpty() } else results
-                if (visible.isEmpty() && !loading) item { Text("No results with the selected filter. Try disabling GGUF only or changing the search.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                val visible = results.filter { model ->
+                    (!filterGguf || model.ggufFiles.isNotEmpty()) &&
+                    (!publicOnly || !model.isPrivate) &&
+                    (!notGatedOnly || model.gated == "public") &&
+                    (maxModelBytes == 0L || (model.estimatedGgufBytes > 0L && model.estimatedGgufBytes <= maxModelBytes)) &&
+                    model.downloads >= minDownloads
+                }
+                if (visible.isEmpty() && !loading) item { Text("No results match all active filters. Try relaxing one or more filters.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 items(visible, key = { it.id }) { model ->
                     Card(Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { selected = model; selectedFileNames = emptySet() }) {
                         Column(Modifier.padding(12.dp)) {
@@ -596,6 +674,24 @@ private fun ModelsPage(
                             Text("${model.gated} • ${model.ggufFiles.size} GGUF file(s) • size shown is the smallest GGUF option", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text("Tap to choose a GGUF file and download", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                         }
+                    }
+                }
+                if (results.size >= resultLimit && resultLimit < 500) {
+                    item {
+                        OutlinedButton(
+                            enabled = !loading,
+                            onClick = {
+                                resultLimit = (resultLimit + 100).coerceAtMost(500)
+                                loading = true
+                                error = ""
+                                scope.launch {
+                                    try { results = container.huggingFace.searchModels(query, sort, container.secrets.get("hf_token").orEmpty(), resultLimit) }
+                                    catch (e: Exception) { error = e.message ?: "Search failed." }
+                                    finally { loading = false }
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+                        ) { Text(if (loading) "Loading…" else "Load 100 more models") }
                     }
                 }
             }
