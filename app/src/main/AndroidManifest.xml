@@ -3,13 +3,27 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <queries><package android:name="com.mojang.minecraftpe" /></queries>
-    <application android:name=".HuggingPalApplication" android:allowBackup="false"
-        android:icon="@drawable/ic_huggingpal" android:label="HuggingPal"
-        android:supportsRtl="true" android:theme="@style/Theme.HuggingPal"
+
+    <queries>
+        <package android:name="com.mojang.minecraftpe" />
+    </queries>
+
+    <application
+        android:name=".HuggingPalApplication"
+        android:allowBackup="false"
+        android:icon="@drawable/ic_huggingpal"
+        android:label="HuggingPal"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.HuggingPal"
         android:usesCleartextTraffic="false">
-        <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="unspecified">
-            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:screenOrientation="unspecified">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
         </activity>
     </application>
 </manifest>

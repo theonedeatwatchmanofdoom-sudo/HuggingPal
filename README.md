@@ -1,27 +1,40 @@
 # HuggingPal for Android
 
-HuggingPal is a local-first Android AI workspace. The full updated Android Studio project is currently provided as a source archive from the project conversation; the GitHub repository sync is not yet complete.
+HuggingPal is a local-first Android AI workspace built with Kotlin and Jetpack Compose.
 
-## Included in the source archive
+## Features
 
-- Kotlin + Jetpack Compose Android app.
-- Hugging Face live model discovery, public repositories, and authorized private/gated repository access using a locally encrypted read token.
-- GGUF model import and local inference through a JNI bridge to llama.cpp (single-file GGUF runner; device/architecture compatibility varies).
-- API mode for OpenAI-compatible HTTPS endpoints with an encrypted API key.
-- Custom Pals, model prompts and sampling settings, saved chats, and a no-save mode.
-- Opt-in internet lookup/fetch tools with public-address restrictions.
-- Model downloads with concurrent queueing, per-transfer progress bars, percentages, byte counters, cancellation and retry.
-- Storage preflight: current free/total capacity, active-download reservations, estimated free space after the batch, hard blocking when known-size downloads exceed available space, and confirmation warnings below 1 GiB or when size metadata is missing.
-- GitHub Actions workflow intended to build a directly installable debug APK and publish it as a Release asset.
+- Hugging Face model discovery, public repositories, and authorized private/gated repository access using a locally encrypted read token.
+- GGUF model import and on-device inference through a JNI bridge to llama.cpp. Current runner supports single-file GGUF models; multi-shard models are not yet supported.
+- OpenAI-compatible HTTPS API mode with encrypted API-key storage.
+- Custom Pals/personas, prompts and sampling settings, saved chats, and a no-save mode.
+- Opt-in internet lookup/fetch tools with private-address protections.
+- Concurrent model downloads with individual progress bars, percentages, byte counters, cancellation, and retry.
+- Storage preflight showing current free/total space and projected remaining space; it blocks batches that exceed known available space and warns when space may become low or model size is unknown.
+- Explicit, user-triggered device actions only. HuggingPal does not autonomously control games or apps.
 
-## Current verification status
+## GitHub APK builds
 
-The source archive ZIP was integrity-checked. This environment does not have the Android SDK, Android NDK, Gradle, or a physical Android device, so no successful APK build or phone installation test has been verified yet. Do not treat an unbuilt source archive as an APK.
+Pushing to `main` or manually starting **Build HuggingPal APK** from the Actions tab runs unit tests and assembles a debug APK. A successful build uploads an Actions artifact and publishes a prerelease containing `app-debug.apk` on GitHub Releases.
 
-The repository upload is incomplete: this README is present, but the complete project source and workflow have not been synced to this repository yet. The standalone source archive is the authoritative current snapshot.
+You can check builds on the repository's **Actions** tab. Releases appear at: <https://github.com/theonedeatwatchmanofdoom-sudo/HuggingPal/releases>.
+
+The APK is a testing build, not a Play Store release. Hardware support and local-inference speed depend on the Android device and the model selected.
 
 ## Build requirements
 
-The source project expects JDK 17, Android SDK Platform 35, Build Tools 35.0.0, NDK 27.2.12479018, CMake 3.22.1, and Gradle 8.11.1. After source sync, GitHub Actions can run unit tests and assemble `app/build/outputs/apk/debug/app-debug.apk`.
+- JDK 17
+- Android SDK Platform 35 and Build Tools 35.0.0
+- Android NDK 27.2.12479018
+- CMake 3.22.1
+- Gradle 8.11.1
 
-The debug APK is for testing, not Play Store publication. Never commit Hugging Face tokens, API keys, or signing keys.
+The GitHub Actions workflow installs the Android packages and runs `:app:testDebugUnitTest` and `:app:assembleDebug`.
+
+## Security notes
+
+Never commit Hugging Face tokens, API keys, or signing keys. Tokens and API keys are stored using Android Keystore-backed encryption. Internet lookup tools are opt-in.
+
+## Verification status
+
+A GitHub Release is created only after the unit tests and APK assembly step succeed. CI results and device compatibility should be checked for each build; a successful compile does not replace testing on a physical Android device.
