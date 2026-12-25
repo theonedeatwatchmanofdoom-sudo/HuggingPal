@@ -623,26 +623,26 @@ private fun ModelsPage(
                     }
                 }
             }
-            if (searched) {
-                item {
-                    Text("Quick Test Models", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
-                    Text("Curated small GGUF models. File sizes are read from Hugging Face; choose a quantization before downloading.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                if (quickModels.isEmpty()) {
-                    item { Text("Loading quick-test catalogue…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                } else {
-                    items(quickModels, key = { "quick:" + it.id }) { quick ->
-                        Card(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-                            Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(quick.id, fontWeight = FontWeight.SemiBold)
-                                    Text("${quick.ggufFiles.size} GGUF file(s) • smallest ${formatBytes(quick.estimatedGgufBytes)}", style = MaterialTheme.typography.bodySmall)
-                                }
-                                TextButton(onClick = { selected = quick; selectedFileNames = emptySet() }) { Text("Choose") }
+            item {
+                Text("Quick Test Models", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
+                Text("Curated small GGUF models. File sizes are read from Hugging Face; choose a quantization before downloading.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (quickModels.isEmpty()) {
+                item { Text("Loading quick-test catalogue…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            } else {
+                items(quickModels, key = { "quick:" + it.id }) { quick ->
+                    Card(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(quick.id, fontWeight = FontWeight.SemiBold)
+                                Text("${quick.ggufFiles.size} GGUF file(s) • smallest ${formatBytes(quick.estimatedGgufBytes)}", style = MaterialTheme.typography.bodySmall)
                             }
+                            TextButton(onClick = { selected = quick; selectedFileNames = emptySet() }) { Text("Choose") }
                         }
                     }
                 }
+            }
+            if (searched) {
                 item { Text("Hugging Face results", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(vertical = 8.dp)) }
                 val visible = results.filter { model ->
                     (!filterGguf || model.ggufFiles.isNotEmpty()) &&
