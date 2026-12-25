@@ -577,10 +577,23 @@ private fun ModelsPage(
                 items(visible, key = { it.id }) { model ->
                     Card(Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { selected = model; selectedFileNames = emptySet() }) {
                         Column(Modifier.padding(12.dp)) {
-                            Text(model.id, fontWeight = FontWeight.SemiBold)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(model.id, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                                Spacer(Modifier.width(8.dp))
+                                Surface(
+                                    color = MaterialTheme.colorScheme.secondaryContainer,
+                                    shape = MaterialTheme.shapes.small
+                                ) {
+                                    Text(
+                                        if (model.estimatedGgufBytes > 0L) formatBytes(model.estimatedGgufBytes) else "Size unavailable",
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                                    )
+                                }
+                            }
                             Text("${model.downloads} downloads • updated ${relativeAge(model.updatedAt)}", style = MaterialTheme.typography.bodySmall)
-                            val sizeCaption = if (model.exactGgufFileSizeAvailable) "smallest GGUF file" else "repository storage estimate"
-                            Text("${model.gated} • ${model.ggufFiles.size} GGUF file(s) • ${formatBytes(model.estimatedGgufBytes)} $sizeCaption", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("${model.gated} • ${model.ggufFiles.size} GGUF file(s) • size shown is the smallest GGUF option", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text("Tap to choose a GGUF file and download", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                         }
                     }
