@@ -1,3 +1,1 @@
-# HuggingPal for Android
-
-Initial project upload in progress. See the Android app source and build workflow in this repository.
+HuggingPal Android source project. See the app modules, documentation, and GitHub Actions workflow in this repository. Build status: initial source upload; APK must pass CI before installation.
