@@ -27,11 +27,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cat build-source/part-*.b64 | base64 --decode > "$RUNNER_TEMP/huggingpal-source.zip"
-          mkdir -p "$RUNNER_TEMP/huggingpal-source"
-          unzip -oq "$RUNNER_TEMP/huggingpal-source.zip" -d "$RUNNER_TEMP/huggingpal-source"
-          cp -a "$RUNNER_TEMP/huggingpal-source/HuggingPal/." "$GITHUB_WORKSPACE/"
-          rm -rf "$RUNNER_TEMP/huggingpal-source" "$RUNNER_TEMP/huggingpal-source.zip"
+          # Initial sync commits the restored source and removes this transfer
+          # bundle. Future runs build straight from the now-complete main tree.
+          if [[ -d build-source ]]; then
+            cat build-source/part-*.b64 | base64 --decode > "$RUNNER_TEMP/huggingpal-source.zip"
+            mkdir -p "$RUNNER_TEMP/huggingpal-source"
+            unzip -oq "$RUNNER_TEMP/huggingpal-source.zip" -d "$RUNNER_TEMP/huggingpal-source"
+            cp -a "$RUNNER_TEMP/huggingpal-source/HuggingPal/." "$GITHUB_WORKSPACE/"
+            rm -rf "$RUNNER_TEMP/huggingpal-source" "$RUNNER_TEMP/huggingpal-source.zip"
+          else
+            echo "Complete HuggingPal source tree already present; skipping archive restore."
+          fi
 
       - name: Sync restored source tree to main
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
