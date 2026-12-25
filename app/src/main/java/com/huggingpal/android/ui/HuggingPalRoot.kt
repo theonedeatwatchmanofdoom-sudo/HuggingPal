@@ -376,6 +376,7 @@ private fun ModelsPage(
     var minDownloads by remember { mutableStateOf(0L) }
     var resultLimit by remember { mutableStateOf(100) }
     var quickModels by remember { mutableStateOf<List<HubModel>>(emptyList()) }
+    var quickModelsLoaded by remember { mutableStateOf(false) }
     var maxSizeMenu by remember { mutableStateOf(false) }
     var downloadsMenu by remember { mutableStateOf(false) }
     var results by remember { mutableStateOf<List<HubModel>>(emptyList()) }
@@ -399,6 +400,7 @@ private fun ModelsPage(
         quickModels = presets.mapNotNull { preset ->
             runCatching { container.huggingFace.modelInfo(preset.repoId, container.secrets.get("hf_token").orEmpty()) }.getOrNull()
         }
+        quickModelsLoaded = true
     }
 
     LaunchedEffect(installed) {
@@ -635,8 +637,10 @@ private fun ModelsPage(
                 Text("Quick Test Models", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
                 Text("Curated small GGUF models. File sizes are read from Hugging Face; choose a quantization before downloading.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (quickModels.isEmpty()) {
+            if (quickModels.isEmpty() && !quickModelsLoaded) {
                 item { Text("Loading quick-test catalogue…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            } else if (quickModels.isEmpty()) {
+                item { Text("Quick-test models could not be loaded. Check your connection and try again.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             } else {
                 items(quickModels, key = { "quick:" + it.id }) { quick ->
                     Card(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
