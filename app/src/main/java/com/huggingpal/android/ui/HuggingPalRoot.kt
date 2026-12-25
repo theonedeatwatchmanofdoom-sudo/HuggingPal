@@ -670,8 +670,15 @@ private fun ModelsPage(
                                     )
                                 }
                             }
-                            Text("${model.downloads} downloads • updated ${relativeAge(model.updatedAt)}", style = MaterialTheme.typography.bodySmall)
+                            Text("${model.downloads} downloads • ${model.likes} likes • updated ${relativeAge(model.updatedAt)}", style = MaterialTheme.typography.bodySmall)
                             Text("${model.gated} • ${model.ggufFiles.size} GGUF file(s) • size shown is the smallest GGUF option", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            val metadataLine = listOf(
+                                model.author.takeIf { it.isNotBlank() }?.let { "By $it" },
+                                model.pipelineTag.takeIf { it.isNotBlank() },
+                                model.license.takeIf { it.isNotBlank() }?.let { "License: $it" },
+                                model.libraryName.takeIf { it.isNotBlank() }?.let { "Library: $it" }
+                            ).filterNotNull().joinToString(" • ")
+                            if (metadataLine.isNotBlank()) Text(metadataLine, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text("Tap to choose a GGUF file and download", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                         }
                     }
