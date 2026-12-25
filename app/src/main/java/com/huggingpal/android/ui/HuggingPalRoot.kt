@@ -573,7 +573,7 @@ private fun ModelsPage(
         Button(onClick = {
             loading = true; searched = true; error = ""
             scope.launch {
-                try { results = container.huggingFace.searchModels(query, sort, container.secrets.get("hf_token").orEmpty()) }
+                try { results = container.huggingFace.searchModels(query, sort, container.secrets.get("hf_token").orEmpty(), resultLimit) }
                 catch (e: Exception) { error = e.message ?: "Search failed." }
                 finally { loading = false }
             }
@@ -676,12 +676,12 @@ private fun ModelsPage(
                         }
                     }
                 }
-                if (results.size >= resultLimit && resultLimit < 500) {
+                if (results.size >= resultLimit && resultLimit < 200) {
                     item {
                         OutlinedButton(
                             enabled = !loading,
                             onClick = {
-                                resultLimit = (resultLimit + 100).coerceAtMost(500)
+                                resultLimit = (resultLimit + 100).coerceAtMost(200)
                                 loading = true
                                 error = ""
                                 scope.launch {
