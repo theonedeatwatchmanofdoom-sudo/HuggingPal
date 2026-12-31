@@ -7,6 +7,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -182,6 +183,12 @@ private fun ChatPage(container: AppContainer, chatId: String?, palId: String, on
     val defaultTemperature by container.preferences.temperature.collectAsState(initial = 0.7f)
     val defaultTopP by container.preferences.topP.collectAsState(initial = 0.9f)
     val defaultTopK by container.preferences.topK.collectAsState(initial = 40)
+    val showReasoningSummary by container.preferences.showReasoningSummary.collectAsState(initial = false)
+    var responseLength by remember(chatId) { mutableStateOf(ResponseLength.LONG) }
+    var reasoningEffort by remember(chatId) { mutableStateOf(ReasoningEffort.MEDIUM) }
+    var modelMenuExpanded by remember { mutableStateOf(false) }
+    var lengthMenuExpanded by remember { mutableStateOf(false) }
+    var effortMenuExpanded by remember { mutableStateOf(false) }
     val activeModel = palModel ?: models.firstOrNull { it.isActive && it.isDownloaded }
     var engineSelection by remember { mutableStateOf("AUTO") }
     var engineMenuExpanded by remember { mutableStateOf(false) }
@@ -218,8 +225,44 @@ private fun ChatPage(container: AppContainer, chatId: String?, palId: String, on
                 }
             }
         }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box {
+                TextButton(onClick = { modelMenuExpanded = true }) { Text("Model · " + (activeModel?.displayName?.take(14) ?: "Choose"), style = MaterialTheme.typography.labelSmall) }
+                DropdownMenu(modelMenuExpanded, { modelMenuExpanded = false }) {
+                    val availableModels = models.filter { it.isDownloaded }
+                    if (availableModels.isEmpty()) DropdownMenuItem(text = { Text("No downloaded local models") }, onClick = { modelMenuExpanded = false })
+                    availableModels.forEach { candidate ->
+                        DropdownMenuItem(text = { Text(candidate.displayName) }, onClick = {
+                            onPalChange("")
+                            scope.launch { container.database.modelDao().clearActive(); container.database.modelDao().setActive(candidate.id) }
+                            modelMenuExpanded = false
+                        })
+                    }
+                }
+            }
+            Box {
+                TextButton(onClick = { lengthMenuExpanded = true }) { Text("Length · " + responseLength.label, style = MaterialTheme.typography.labelSmall) }
+                DropdownMenu(lengthMenuExpanded, { lengthMenuExpanded = false }) {
+                    ResponseLength.values().forEach { option -> DropdownMenuItem(text = { Text(option.label) }, onClick = { responseLength = option; lengthMenuExpanded = false }) }
+                }
+            }
+            Box {
+                TextButton(onClick = { effortMenuExpanded = true }) { Text("Effort · " + reasoningEffort.label, style = MaterialTheme.typography.labelSmall) }
+                DropdownMenu(effortMenuExpanded, { effortMenuExpanded = false }) {
+                    ReasoningEffort.values().forEach { option -> DropdownMenuItem(text = { Text(option.label) }, onClick = { reasoningEffort = option; effortMenuExpanded = false }) }
+                }
+            }
+        }
         HorizontalDivider()
         val visibleMessages = if (saveChats) storedMessages else ephemeralMessages.ifEmpty { storedMessages }
+        val selectedContextLimit = if (useLocalEngine) activeModel?.contextSize ?: defaultContextSize else defaultContextSize
+        val estimatedConversationTokens = (visibleMessages.sumOf { it.content.length }.toLong() / 4L).toInt()
+        val estimatedRemainingTokens = (selectedContextLimit - estimatedConversationTokens).coerceAtLeast(0)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(visibleMessages.size.toString() + " messages", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(12.dp))
+            Text("≈ " + estimatedRemainingTokens + " context tokens left", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         if (visibleMessages.isEmpty()) {
             Column(Modifier.weight(1f).fillMaxWidth().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Icon(Icons.Default.SmartToy, null, modifier = Modifier.size(58.dp), tint = MaterialTheme.colorScheme.primary)
@@ -272,7 +315,12 @@ private fun ChatPage(container: AppContainer, chatId: String?, palId: String, on
                         val system = selectedPal?.systemPrompt?.takeIf(String::isNotBlank)
                             ?: (if (useLocalEngine) activeModel?.systemPrompt else null)?.takeIf(String::isNotBlank)
                             ?: globalPrompt
-                        val fullHistory = mutableListOf(ChatTurn("system", system))
+                        val reasoningSummaryInstruction = if (showReasoningSummary) {
+                            "Where useful, include a brief explanation of the key steps or rationale. Do not reveal private hidden reasoning."
+                        } else ""
+                        val fullSystemPrompt = listOf(system, reasoningEffort.instruction, responseLength.instruction, reasoningSummaryInstruction)
+                            .filter { it.isNotBlank() }.joinToString("\n\n")
+                        val fullHistory = mutableListOf(ChatTurn("system", fullSystemPrompt))
                         val command = text.substringBefore(' ').lowercase()
                         val commandArgument = text.substringAfter(' ', "").trim()
                         when (command) {
@@ -303,6 +351,7 @@ private fun ChatPage(container: AppContainer, chatId: String?, palId: String, on
                         val modelTopP = if (useLocalEngine) activeModel!!.topP else defaultTopP
                         val modelTopK = if (useLocalEngine) activeModel!!.topK else defaultTopK
                         val promptHistory = fullHistory
+                        val outputTokenBudget = responseTokenBudget(responseLength, modelContext, modelMaxTokens, promptHistory.sumOf { it.content.length })
                         val reply = if (useLocalEngine) {
                             if (!LlamaNative.available) throw IllegalStateException("The local inference library is not available in this APK build. Rebuild with the Android NDK workflow.")
                             val localModel = activeModel ?: throw IllegalStateException("No local model is selected.")
@@ -314,7 +363,7 @@ private fun ChatPage(container: AppContainer, chatId: String?, palId: String, on
                                         Runtime.getRuntime().availableProcessors().coerceAtMost(8),
                                         promptHistory.map { it.role }.toTypedArray(),
                                         promptHistory.map { it.content }.toTypedArray(),
-                                        modelMaxTokens,
+                                        outputTokenBudget,
                                         modelTemperature,
                                         modelTopP,
                                         modelTopK
@@ -325,7 +374,7 @@ private fun ChatPage(container: AppContainer, chatId: String?, palId: String, on
                             }
                         } else {
                             val apiKey = container.secrets.get("api_key").orEmpty()
-                            container.remoteAi.reply(apiBaseUrl, apiModel, apiKey, fullHistory, modelMaxTokens, modelTemperature, modelTopP)
+                            container.remoteAi.reply(apiBaseUrl, apiModel, apiKey, fullHistory, outputTokenBudget, modelTemperature, modelTopP)
                         }
                         val assistant = MessageEntity(UUID.randomUUID().toString(), chatId, "assistant", reply, System.currentTimeMillis())
                         if (saveChats) container.database.messageDao().insert(assistant) else ephemeralMessages = ephemeralMessages + assistant
@@ -1079,6 +1128,7 @@ private fun SettingsPage(container: AppContainer, onMessage: (String) -> Unit) {
     val saveChats by container.preferences.saveChats.collectAsState(initial = true)
     val internet by container.preferences.internetTools.collectAsState(initial = false)
     val deviceActions by container.preferences.deviceActions.collectAsState(initial = false)
+    val showReasoningSummary by container.preferences.showReasoningSummary.collectAsState(initial = false)
     val dark by container.preferences.darkTheme.collectAsState(initial = false)
     val contextSize by container.preferences.contextSize.collectAsState(initial = 4096)
     val maxTokens by container.preferences.maxTokens.collectAsState(initial = 512)
@@ -1097,6 +1147,7 @@ private fun SettingsPage(container: AppContainer, onMessage: (String) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Privacy", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         SettingSwitch("Save chat history", "Turn off to keep new chats temporary.", saveChats) { scope.launch { container.preferences.setSaveChats(it) } }
+        SettingSwitch("Show reasoning summaries", "Adds a short explanation of key steps when useful. Private hidden reasoning is not displayed.", showReasoningSummary) { scope.launch { container.preferences.setShowReasoningSummary(it) } }
         OutlinedButton(onClick = { scope.launch { container.database.messageDao().deleteAll(); container.database.chatDao().deleteAll(); onMessage("Saved chat history cleared") } }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Delete, null); Spacer(Modifier.width(8.dp)); Text("Clear all saved chats") }
         SettingSwitch("Allow internet tools", "Allows explicit /search and /fetch commands to add online reference material to the model context. Webpage reading is limited to public HTTPS text/HTML pages. API calls and model downloads still need a connection.", internet) { scope.launch { container.preferences.setInternetTools(it) } }
         SettingSwitch("Dark theme preference", "Saved appearance preference.", dark) { scope.launch { container.preferences.setDarkTheme(it) } }
@@ -1149,7 +1200,7 @@ private fun SettingsPage(container: AppContainer, onMessage: (String) -> Unit) {
         Text("Android and app-store policies do not allow using an ordinary assistant as an unrestricted background game-control bot. This version offers transparent, user-triggered app launching.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
         HorizontalDivider()
-        Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.Info, null); Spacer(Modifier.width(8.dp)); Text("HuggingPal 0.1.0 • Local-first by design", style = MaterialTheme.typography.bodySmall) }
+        Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.Info, null); Spacer(Modifier.width(8.dp)); Text("HuggingPal 0.3.0 • Local-first by design", style = MaterialTheme.typography.bodySmall) }
     }
 }
 

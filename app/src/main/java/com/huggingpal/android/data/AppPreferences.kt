@@ -18,6 +18,7 @@ class AppPreferences(private val context: Context) {
         val internetTools = booleanPreferencesKey("internet_tools")
         val deviceActions = booleanPreferencesKey("device_actions")
         val darkTheme = booleanPreferencesKey("dark_theme")
+        val showReasoningSummary = booleanPreferencesKey("show_reasoning_summary")
         val apiBaseUrl = stringPreferencesKey("api_base_url")
         val apiModel = stringPreferencesKey("api_model")
         val globalSystemPrompt = stringPreferencesKey("global_system_prompt")
@@ -32,6 +33,7 @@ class AppPreferences(private val context: Context) {
     val internetTools: Flow<Boolean> = context.huggingPalStore.data.map { it[Keys.internetTools] ?: false }
     val deviceActions: Flow<Boolean> = context.huggingPalStore.data.map { it[Keys.deviceActions] ?: false }
     val darkTheme: Flow<Boolean> = context.huggingPalStore.data.map { it[Keys.darkTheme] ?: false }
+    val showReasoningSummary: Flow<Boolean> = context.huggingPalStore.data.map { it[Keys.showReasoningSummary] ?: false }
     val apiBaseUrl: Flow<String> = context.huggingPalStore.data.map { it[Keys.apiBaseUrl] ?: "https://api.openai.com/v1" }
     val apiModel: Flow<String> = context.huggingPalStore.data.map { it[Keys.apiModel] ?: "gpt-4o-mini" }
     val globalSystemPrompt: Flow<String> = context.huggingPalStore.data.map { it[Keys.globalSystemPrompt] ?: "You are HuggingPal, a helpful assistant." }
@@ -45,6 +47,7 @@ class AppPreferences(private val context: Context) {
     suspend fun setInternetTools(v: Boolean) = context.huggingPalStore.edit { it[Keys.internetTools] = v }
     suspend fun setDeviceActions(v: Boolean) = context.huggingPalStore.edit { it[Keys.deviceActions] = v }
     suspend fun setDarkTheme(v: Boolean) = context.huggingPalStore.edit { it[Keys.darkTheme] = v }
+    suspend fun setShowReasoningSummary(v: Boolean) = context.huggingPalStore.edit { it[Keys.showReasoningSummary] = v }
     suspend fun setApiBaseUrl(v: String) = context.huggingPalStore.edit { it[Keys.apiBaseUrl] = v.trim().trimEnd('/') }
     suspend fun setApiModel(v: String) = context.huggingPalStore.edit { it[Keys.apiModel] = v.trim() }
     suspend fun setGlobalSystemPrompt(v: String) = context.huggingPalStore.edit { it[Keys.globalSystemPrompt] = v }
