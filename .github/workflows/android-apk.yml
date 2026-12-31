@@ -92,14 +92,26 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
-      - name: Run unit tests and build installable debug APK
+      - name: Run unit tests and build installable APK
         run: gradle --no-daemon clean :app:testDebugUnitTest :app:assembleDebug
+
+      - name: Verify APK and prepare direct-install assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          cp "$APK" HuggingPal.apk
+          sha256sum HuggingPal.apk > HuggingPal.apk.sha256
 
       - name: Upload APK as workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: HuggingPal-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: HuggingPal-android-apk
+          path: |
+            HuggingPal.apk
+            HuggingPal.apk.sha256
           if-no-files-found: error
           retention-days: 30
 
@@ -107,13 +119,15 @@ jobs:
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.2.0-build-${{ github.run_number }}
+          tag_name: v0.3.0-build-${{ github.run_number }}
           target_commitish: main
-          name: HuggingPal 0.2.0 build ${{ github.run_number }}
+          name: HuggingPal 0.3.0 build ${{ github.run_number }}
           body: |
-            Installable HuggingPal Android debug APK.
+            Direct-install HuggingPal Android APK, built after unit tests and APK signature verification.
 
-            Download `app-debug.apk` from the Assets section and install it on a compatible Android device. This is a prerelease test build, not a Play Store release.
-          files: app/build/outputs/apk/debug/app-debug.apk
+            Download `HuggingPal.apk` from the Assets section. This is a debug-signed testing build, not a Play Store release. Android device testing is still required.
+          files: |
+            HuggingPal.apk
+            HuggingPal.apk.sha256
           prerelease: true
           generate_release_notes: true

@@ -4,7 +4,7 @@
 
 1. Open the HuggingPal GitHub repository and select **Actions**.
 2. Run **Build HuggingPal APK** manually on the default branch.
-3. Open the run's published GitHub Release and download `app-debug.apk` from the Release **Assets** list.
+3. Open the run's published GitHub Release and download `HuggingPal.apk` from the Release **Assets** list.
 4. Copy that APK to the Android phone and open it to install. Approve Android's install-from-this-source prompt when asked.
 
 The APK is a test/debug build. The first install may display Android's normal warning for an app installed outside the Play Store.
@@ -19,7 +19,9 @@ The APK is a test/debug build. The first install may display Android's normal wa
 6. Review the storage estimate: HuggingPal shows free space now, space reserved by current downloads, and estimated free space after your selection. If known file sizes exceed available space, the batch is blocked. If the batch would leave less than 1 GiB free, or file sizes are missing, you get a warning and must confirm before continuing.
 7. Tap **Download** or **Download N files** to queue the selection. Multiple selected files are submitted as separate Android downloads, each with its own progress bar, percentage, and downloaded/total byte count.
 8. Open **Downloads** to monitor, cancel, or retry transfers. Once a download completes, return to **Models** and select the installed model with **Use model**.
-9. Start a chat and choose **Automatic** or **Use local model** in the engine selector.
+9. Start a chat and choose **Automatic** or **Use local model** in the engine selector. The Chat toolbar also lets you choose among downloaded local models directly.
+
+Use **Length** to select Very short, Short, Long, Very long, or Unlimited. The generated token budget remains capped by the model output setting and remaining estimated context. Use **Effort** to choose Low, Medium (default), or High response guidance. In Settings, **Show reasoning summaries** optionally asks for a short rationale; it does not reveal private internal reasoning.
 
 Start with a small single-file GGUF and a modest context size. The storage estimate covers device storage, not the RAM needed to run a model. A model that downloads successfully may still be incompatible with the native runtime or too large for the phone's available RAM. The app recommends keeping at least 1 GiB of free storage for Android and other apps.
 
